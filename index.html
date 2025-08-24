@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>منشئ المواقع المحلي</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 0; }
+    .container { width: 95%; max-width: 1000px; margin: auto; padding: 20px; }
+    h1, h2 { text-align: center; }
+    .hidden { display: none; }
+    textarea { width: 100%; height: 200px; margin: 10px 0; font-family: monospace; }
+    button { margin: 5px; padding: 10px 15px; border: none; cursor: pointer; border-radius: 5px; }
+    .btn-primary { background: #007bff; color: white; }
+    .btn-success { background: #28a745; color: white; }
+    .btn-danger { background: #dc3545; color: white; }
+    iframe { width: 100%; height: 300px; border: 1px solid #ccc; margin-top: 10px; background: white; }
+    ul { list-style: none; padding: 0; }
+    li { background: white; margin: 5px 0; padding: 10px; border-radius: 5px; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- تسجيل الدخول -->
+    <div id="loginPage">
+      <h1>تسجيل الدخول</h1>
+      <input type="text" id="username" placeholder="اسم المستخدم"><br><br>
+      <input type="password" id="password" placeholder="كلمة المرور"><br><br>
+      <button class="btn-primary" onclick="signIn()">Sign In</button>
+      <button class="btn-success" onclick="signUp()">Sign Up</button>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden">
+      <h2>لوحة التحكم</h2>
+      <button class="btn-primary" onclick="newProject()">+ مشروع جديد</button>
+      <ul id="projectsList"></ul>
+      <button class="btn-danger" onclick="logout()">تسجيل خروج</button>
+    </div>
+
+    <!-- المحرر -->
+    <div id="editorPage" class="hidden">
+      <h2 id="editorTitle">محرر المشروع</h2>
+      <h3>HTML</h3>
+      <textarea id="htmlCode"><h1>مرحباً بالعالم!</h1></textarea>
+      <h3>CSS</h3>
+      <textarea id="cssCode">body { font-family: Arial; background: #fafafa; }</textarea>
+      <h3>JavaScript</h3>
+      <textarea id="jsCode">console.log("Hello World!");</textarea>
+      <button class="btn-primary" onclick="previewCode()">Preview</button>
+      <button class="btn-success" onclick="saveProject()">Save</button>
+      <button class="btn-danger" onclick="downloadProject()">Download</button>
+      <iframe id="previewFrame"></iframe><br>
+      <button onclick="backToDashboard()">🔙 رجوع</button>
+    </div>
+
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentProject = null;
+
+    // تسجيل الدخول
+    function signIn() {
+      let u = document.getElementById("username").value;
+      let p = document.getElementById("password").value;
+      let users = JSON.parse(localStorage.getItem("users") || "{}");
+      if (users[u] && users[u] === p) {
+        currentUser = u;
+        loadDashboard();
+      } else {
+        alert("❌ خطأ في تسجيل الدخول");
+      }
+    }
+
+    // حساب جديد
+    function signUp() {
+      let u = document.getElementById("username").value;
+      let p = document.getElementById("password").value;
+      let users = JSON.parse(localStorage.getItem("users") || "{}");
+      if (users[u]) {
+        alert("⚠️ اسم المستخدم موجود مسبقاً");
+      } else {
+        users[u] = p;
+        localStorage.setItem("users", JSON.stringify(users));
+        alert("✅ تم إنشاء الحساب");
+      }
+    }
+
+    // Dashboard
+    function loadDashboard() {
+      document.getElementById("loginPage").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      document.getElementById("editorPage").classList.add("hidden");
+      loadProjects();
+    }
+
+    // تحميل المشاريع
+    function loadProjects() {
+      let projects = JSON.parse(localStorage.getItem("projects_"+currentUser) || "[]");
+      let list = document.getElementById("projectsList");
+      list.innerHTML = "";
+      projects.forEach((p, i) => {
+        let li = document.createElement("li");
+        li.innerHTML = `<span>${p.name}</span>
+        <div>
+          <button onclick="openProject(${i})">فتح</button>
+          <button onclick="deleteProject(${i})">حذف</button>
+        </div>`;
+        list.appendChild(li);
+      });
+    }
+
+    // مشروع جديد
+    function newProject() {
+      let name = prompt("اسم المشروع:");
+      if (!name) return;
+      let projects = JSON.parse(localStorage.getItem("projects_"+currentUser) || "[]");
+      projects.push({name: name, html: "", css: "", js: ""});
+      localStorage.setItem("projects_"+currentUser, JSON.stringify(projects));
+      loadProjects();
+    }
+
+    // فتح مشروع
+    function openProject(i) {
+      let projects = JSON.parse(localStorage.getItem("projects_"+currentUser) || "[]");
+      currentProject = i;
+      document.getElementById("htmlCode").value = projects[i].html || "";
+      document.getElementById("cssCode").value = projects[i].css || "";
+      document.getElementById("jsCode").value = projects[i].js || "";
+      document.getElementById("editorTitle").innerText = "تحرير: " + projects[i].name;
+      document.getElementById("dashboard").classList.add("hidden");
+      document.getElementById("editorPage").classList.remove("hidden");
+    }
+
+    // حفظ مشروع
+    function saveProject() {
+      let projects = JSON.parse(localStorage.getItem("projects_"+currentUser) || "[]");
+      projects[currentProject].html = document.getElementById("htmlCode").value;
+      projects[currentProject].css = document.getElementById("cssCode").value;
+      projects[currentProject].js = document.getElementById("jsCode").value;
+      localStorage.setItem("projects_"+currentUser, JSON.stringify(projects));
+      alert("✅ تم الحفظ");
+    }
+
+    // معاينة
+    function previewCode() {
+      let html = document.getElementById("htmlCode").value;
+      let css = "<style>" + document.getElementById("cssCode").value + "</style>";
+      let js = "<script>" + document.getElementById("jsCode").value + "<\/script>";
+      let fullCode = "<!DOCTYPE html><html><head><meta charset='UTF-8'>" + css + "</head><body>" + html + js + "</body></html>";
+      let frame = document.getElementById("previewFrame").contentWindow.document;
+      frame.open();
+      frame.write(fullCode);
+      frame.close();
+    }
+
+    // تحميل
+    function downloadProject() {
+      let html = document.getElementById("htmlCode").value;
+      let css = "<style>" + document.getElementById("cssCode").value + "</style>";
+      let js = "<script>" + document.getElementById("jsCode").value + "<\/script>";
+      let fullCode = "<!DOCTYPE html><html><head><meta charset='UTF-8'>" + css + "</head><body>" + html + js + "</body></html>";
+      let blob = new Blob([fullCode], {type: "text/html"});
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "index.html";
+      a.click();
+    }
+
+    // حذف
+    function deleteProject(i) {
+      let projects = JSON.parse(localStorage.getItem("projects_"+currentUser) || "[]");
+      if (confirm("هل تريد حذف المشروع؟")) {
+        projects.splice(i, 1);
+        localStorage.setItem("projects_"+currentUser, JSON.stringify(projects));
+        loadProjects();
+      }
+    }
+
+    // رجوع
+    function backToDashboard() {
+      document.getElementById("editorPage").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      loadProjects();
+    }
+
+    // خروج
+    function logout() {
+      currentUser = null;
+      document.getElementById("loginPage").classList.remove("hidden");
+      document.getElementById("dashboard").classList.add("hidden");
+      document.getElementById("editorPage").classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
